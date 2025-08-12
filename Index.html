@@ -1,0 +1,291 @@
+<!--
+Proyecto: Operadora de Libranzas - FRONTEND SOLO (sin servidores ni claves privadas)
+
+Instrucciones rápidas:
+  - Coloca tu logo en assets/logo.png (si no existe, la página seguirá funcionando sin logo).
+  - Abre `index.html` directamente en el navegador (o súbelo a cualquier hosting estático) — NO necesitas ejecutar nada en local.
+  - La página usa sólo APIs públicas que NO requieren claves: CoinGecko (BTC), exchangerate.host (USD→COP), GoldPrice (data-asg.goldprice.org) y Google News RSS (vía AllOrigins para evitar CORS). Si alguna fuente falla, la UI mostrará datos demo.
+
+Notas:
+  - Si abres el archivo con `file://` algunos navegadores pueden restringir fetchs cross-origin. Si eso ocurre, abre con Live Server (VSCode) o súbelo a un hosting estático (GitHub Pages, Netlify).
+  - No hay claves, no hay proxy, todo es cliente-side.
+-->
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Operadora de Libranzas</title>
+  <style>
+    :root{--bg:#f4f6f8;--card:#fff;--accent:#1f3a57;--green:#2ecc71;--logo-size:56px /* CAMBIA ESTE VALOR para ajustar el tamaño del logo */} 
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,Segoe UI,Arial;background:var(--bg);color:#222}
+    .container{max-width:1200px;margin:20px auto;padding:18px;display:grid;grid-template-columns:260px 1fr 320px;gap:18px}
+    header{grid-column:1/4;display:flex;align-items:center;gap:18px;background:var(--card);padding:16px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.06)}
+    /* ---------- AJUSTA EL TAMAÑO DEL LOGO (cambia --logo-size arriba) ---------- */
+.logo{height:var(--logo-size);width:auto;object-fit:contain}
+    .title-wrap{flex:1;text-align:center}
+    .title{font-size:26px;font-weight:800;letter-spacing:1px;color:var(--accent);text-transform:uppercase}
+    .subtitle{font-size:13px;color:#666;margin-top:4px}
+
+    .card{background:var(--card);padding:14px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.06);overflow:auto}
+    aside ul{padding-left:16px;margin:8px 0}
+    aside li{margin:8px 0}
+    aside a{color:#1c5db0;text-decoration:none}
+
+    .center-panel{display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center}
+    .btn{display:inline-block;padding:10px 14px;border-radius:8px;background:var(--green);color:#fff;border:0;cursor:pointer;font-size:16px}
+    .small{font-size:13px;color:#666}
+
+    .prices p{margin:10px 0;font-weight:700}
+    .price-value{font-weight:900}
+
+    .loader{color:#888;font-size:13px}
+
+    /* efectos y responsivo */
+    @media(max-width:980px){.container{grid-template-columns:1fr;}
+      header{flex-direction:column}
+      .title{font-size:20px}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="card">
+      <img src="img/867ead7a-5548-4f1c-91fc-935edd6e2639.jpg" alt="logo" class="logo" onerror="this.style.display='none'"/>
+      <div class="title-wrap">
+        <div class="title">Operadora de Libranzas</div>
+      </div>
+      <div style="min-width:120px;text-align:right;color:#888;font-size:13px">
+        <div id="hora">—</div>
+      </div>
+    </header>
+
+    <aside class="card" id="noticias">
+      <h3>Noticias (economía)</h3>
+      <div id="loader-news" class="loader">Cargando noticias...</div>
+      <ul id="lista-noticias"></ul>
+    </aside>
+
+    <main class="card center-panel">
+      <h3>Aplicativo</h3>
+      <button id="btn-aplicativo" class="btn">Aplicativo</button>
+      <div id="info-nextbank" style="margin-top:20px;text-align:left;max-width:600px;">
+        <h4>Quiénes somos</h4>
+        <p>Para nosotros es muy placentero dar a conocer nuestra empresa que como Operadores de Libranzas y autorizados a nivel nacional por el gobierno bajo el Registro Único Nacional de Operadores de Libranzas, somos una solución de crédito bajo monto, microcrédito e inversión, la cual le ayudará a librar a su empresa de solicitudes de anticipos de sueldos que conllevan a una pérdida de tiempo laboral productivo y distracción por parte del empleado; así pues queremos compartir nuestra misión y visión con ustedes y seamos parte de la solución a nuestras pequeñas y medianas empresas y que nos vean como un aliado para su operación.</p>
+
+        <h5>Misión</h5>
+        <p>Ayudar a las empresas, empleados, contratistas y personas, que tengan necesidades de dinero o desean adquirir artículos o servicios, en la modalidad de créditos de bajo monto y promover las inversiones como cultura para el mejoramiento de la calidad de vida y que disfruten de nuestros beneficios tecnológicos futuros al ser parte de una nueva comunidad con nuevos modelos financieros.</p>
+
+        <h5>Visión</h5>
+        <p>Llegar a la mayor cantidad de empresas posibles del sector público y privado hasta llegar mínimo a 1000 clientes con productos de base tecnológica, así como hacer parte de la red FINTECH latinoamericana con presencia en modalidades de créditos, inversiones y transferencias; hasta llegar a constituirnos en una entidad Bancaria o NeoBank y poder ser un competidor en el gremio financiero para las PYME y sus empleados y contratistas.</p>
+      </div>
+      <div style="margin-top:18px;text-align:center;color:#666;font-size:13px;max-width:420px">
+      </div>
+    </main>
+
+    <aside class="card" id="extra">
+      <h3>Precios</h3>
+      <div class="small">Actualizado automáticamente (cada 60s)</div>
+      <div class="prices" style="margin-top:8px">
+        <p>Bitcoin: <span id="precio-btc" class="price-value">...</span></p>
+        <p>Dólar (USD → COP): <span id="precio-usd" class="price-value">...</span></p>
+        <p>Oro (USD/oz): <span id="precio-oro" class="price-value">...</span></p>
+      </div>
+      <div style="margin-top:12px">
+        <button id="btn-refresh" class="btn" style="background:#1e88e5">Refrescar precios</button>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    // CONFIG - ajusta si hace falta
+    const CONFIG = {
+      BUDIBASE_APP_URL: 'https://nextbank.budibase.app/app/nextbank#/asesores',
+      GOOGLE_NEWS_Q: 'econom%C3%ADa', // query para Google News (urlencoded)
+      ALLORIGINS_RAW: 'https://api.allorigins.win/raw?url=',
+      ALLORIGINS_GET: 'https://api.allorigins.win/get?url='
+    };
+
+    // Reloj
+    function updateClock(){
+      document.getElementById('hora').textContent = new Date().toLocaleString();
+    }
+    setInterval(updateClock,1000); updateClock();
+
+    // Helper: intenta fetch directo, luego AllOrigins raw, luego AllOrigins get
+    async function fetchTextWithFallback(url){
+      // 1) intento directo
+      try{
+        const r = await fetch(url);
+        if(r.ok){
+          const text = await r.text();
+          return text;
+        }
+      }catch(e){
+        // probable CORS; seguir a fallback
+        console.warn('Direct fetch failed for', url, e);
+      }
+
+      // 2) AllOrigins raw
+      try{
+        const r2 = await fetch(CONFIG.ALLORIGINS_RAW + encodeURIComponent(url));
+        if(r2.ok){
+          const text = await r2.text();
+          return text;
+        }
+      }catch(e){
+        console.warn('AllOrigins raw failed for', url, e);
+      }
+
+      // 3) AllOrigins get (devuelve JSON {contents: '...'})
+      try{
+        const r3 = await fetch(CONFIG.ALLORIGINS_GET + encodeURIComponent(url));
+        if(r3.ok){
+          const j = await r3.json();
+          if(j && j.contents) return j.contents;
+        }
+      }catch(e){
+        console.warn('AllOrigins get failed for', url, e);
+      }
+
+      return null;
+    }
+
+    /* ======================
+       Noticias: Google News RSS (con fallback)
+    ====================== */
+    async function cargarNoticias(){
+      const lista = document.getElementById('lista-noticias');
+      const loader = document.getElementById('loader-news');
+      lista.innerHTML = '';
+      loader.textContent = 'Cargando noticias...';
+
+      const googleRss = `https://news.google.com/rss/search?q=${CONFIG.GOOGLE_NEWS_Q}&hl=es-419&gl=US&ceid=US:es`;
+      const text = await fetchTextWithFallback(googleRss);
+      if(!text){
+        loader.textContent = 'No se pudieron cargar noticias — mostrando demo.';
+        const demo = ['PIB regional sube 1.2%','Mercados atentos a decisión de tasas','Inflación se mantiene estable'];
+        demo.forEach(t=>{ const li=document.createElement('li'); li.textContent=t; lista.appendChild(li); });
+        return;
+      }
+
+      try{
+        const parser = new DOMParser();
+        const xml = parser.parseFromString(text, 'application/xml');
+        const items = xml.querySelectorAll('item');
+        if(!items || items.length === 0) throw new Error('0 items');
+        items.forEach((it, idx)=>{
+          if(idx >= 6) return;
+          const title = it.querySelector('title')?.textContent || 'Sin título';
+          const link = it.querySelector('link')?.textContent || '#';
+          const li = document.createElement('li');
+          li.innerHTML = `<a href="${link}" target="_blank" rel="noopener">${title}</a>`;
+          lista.appendChild(li);
+        });
+        loader.style.display = 'none';
+      }catch(err){
+        console.error('Error parsing RSS', err);
+        loader.textContent = 'Error al procesar noticias — mostrando demo.';
+        const demo = ['PIB regional sube 1.2%','Mercados atentos a decisión de tasas','Inflación se mantiene estable'];
+        demo.forEach(t=>{ const li=document.createElement('li'); li.textContent=t; lista.appendChild(li); });
+      }
+    }
+
+    /* ======================
+       Precios (robustos con fallback)
+    ====================== */
+    async function cargarPrecios(){
+      // BTC - CoinGecko
+      try{
+        const r = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd');
+        if(r.ok){
+          const j = await r.json();
+          const v = j.bitcoin?.usd ?? null;
+          document.getElementById('precio-btc').textContent = v ? '$ ' + Number(v).toLocaleString() : 'N/A';
+        } else throw new Error('CoinGecko HTTP ' + r.status);
+      }catch(e){
+        console.warn('CoinGecko failed', e);
+        document.getElementById('precio-btc').textContent = '$  (demo)';
+      }
+
+      // ===== BLOQUE PRECIO DEL DÓLAR =====
+try {
+  const fetchWithTimeout = (url, ms = 7000) =>
+    Promise.race([
+      fetch(url),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))
+    ]);
+
+  const sources = [
+    'https://api.exchangerate.host/latest?base=USD&symbols=COP',
+    'https://open.er-api.com/v6/latest/USD',
+    'https://api.frankfurter.app/latest?from=USD&to=COP'
+  ];
+
+  let cop = null;
+  for (const src of sources) {
+    try {
+      const r = await fetchWithTimeout(src, 7000);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+
+      // Aquí se adapta según el formato de la API
+      cop = j.rates?.COP ?? j.conversion_rates?.COP ?? j.result ?? null;
+      if (cop) break;
+    } catch (err) {
+      console.warn('fuente USD->COP falló:', src, err);
+      continue;
+    }
+  }
+
+  if (cop) {
+    document.getElementById('precio-usd').textContent =
+      Number(cop).toLocaleString() + ' COP';
+  } else {
+    throw new Error('No se obtuvo tasa de las fuentes');
+  }
+} catch (e) {
+  console.warn('exchangerate failed', e);
+  document.getElementById('precio-usd').textContent = '3,800 COP (demo)';
+}
+// ===== FIN BLOQUE PRECIO DEL DÓLAR =====
+
+      // Oro - intentar JSON directo, luego fallback a fetchTextWithFallback
+      const goldUrl = 'https://data-asg.goldprice.org/dbXRates/USD';
+      try{
+        // intenta directo
+        const r3 = await fetch(goldUrl);
+        if(r3.ok){
+          const j3 = await r3.json();
+          const xau = j3.items?.[0]?.xauPrice ?? j3.rates?.XAU ?? null;
+          document.getElementById('precio-oro').textContent = xau ? (typeof xau === 'number' ? xau.toFixed(2) + ' USD/oz' : xau) : 'N/A';
+        } else throw new Error('gold direct HTTP ' + r3.status);
+      }catch(err){
+        console.warn('Gold direct failed, trying fallback', err);
+        try{
+          const text = await fetchTextWithFallback(goldUrl);
+          if(!text) throw new Error('No fallback text');
+          const j = JSON.parse(text);
+          const xau = j.items?.[0]?.xauPrice ?? j.rates?.XAU ?? null;
+          document.getElementById('precio-oro').textContent = xau ? (typeof xau === 'number' ? xau.toFixed(2) + ' USD/oz' : xau) : 'N/A';
+        }catch(e){
+          console.error('Gold all fallbacks failed', e);
+          document.getElementById('precio-oro').textContent = '60.00 USD/oz (demo)';
+        }
+      }
+    }
+
+
+    // Botón Aplicativo (asegurar que exista el botón en HTML)
+    document.getElementById('btn-aplicativo')?.addEventListener('click', ()=>{
+      window.open(CONFIG.BUDIBASE_APP_URL, '_blank');
+    });
+
+    document.getElementById('btn-refresh')?.addEventListener('click', ()=> cargarPrecios());
+
+    // Inicializar
+    cargarNoticias(); cargarPrecios();
+    setInterval(cargarPrecios, 60000);
+  </script>
+</body>
+</html>
